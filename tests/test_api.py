@@ -28,7 +28,9 @@ def test_search_missing_env(monkeypatch) -> None:
     monkeypatch.setattr(app_module.os, "getenv", lambda name: None)
 
     with pytest.raises(app_module.HTTPException) as exc_info:
-        asyncio.run(app_module.start_search(app_module.SearchRequest(university="spbgu")))
+        asyncio.run(
+            app_module.start_search(app_module.SearchRequest(university="spbgu"))
+        )
 
     assert exc_info.value.status_code == 500
 
@@ -52,7 +54,9 @@ def test_job_lifecycle(monkeypatch) -> None:
     monkeypatch.setattr(app_module, "_run_search", fake_run_search)
     monkeypatch.setattr(app_module.asyncio, "create_task", fake_create_task)
 
-    response = asyncio.run(app_module.start_search(app_module.SearchRequest(university="spbgu")))
+    response = asyncio.run(
+        app_module.start_search(app_module.SearchRequest(university="spbgu"))
+    )
 
     assert response.status == "pending"
     assert response.progress == "Создана задача"

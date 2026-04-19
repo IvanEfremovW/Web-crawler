@@ -62,7 +62,9 @@ def test_find_city_channels_filters_sorts_and_limits(monkeypatch) -> None:
     client.entities.update(
         {
             "@fontanka_spb": FakeChannel(id=4, title="Seed", participants_count=45_000),
-            "@mention_one": FakeChannel(id=5, title="Mention", participants_count=48_000),
+            "@mention_one": FakeChannel(
+                id=5, title="Mention", participants_count=48_000
+            ),
         }
     )
 
