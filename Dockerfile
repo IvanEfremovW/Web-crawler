@@ -1,10 +1,9 @@
-# syntax=docker/dockerfile:1
 FROM python:3.13-slim AS builder
-RUN --mount=type=cache,target=/root/.cache/pip pip install uv
+RUN pip install uv
 WORKDIR /app
 COPY pyproject.toml README.md uv.lock ./
 COPY src/ ./src/
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev
 
 FROM python:3.13-slim
 WORKDIR /app

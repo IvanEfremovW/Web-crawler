@@ -7,6 +7,7 @@ from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -48,6 +49,20 @@ class JobStatus(BaseModel):
     progress: str = ""
     percent: int = 0
     error: str | None = None
+
+
+@app.get("/")
+async def root() -> dict:
+    return {
+        "service": "telegram-crawler-api",
+        "status": "ok",
+        "docs": "/docs",
+    }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> Response:
+    return Response(status_code=204)
 
 
 @app.post("/search", response_model=JobStatus)
@@ -106,6 +121,12 @@ async def get_job_results(job_id: str) -> dict:
     if job["status"] != "done":
         raise HTTPException(status_code=409, detail=f"Job is {job['status']}")
     return job["result"]
+
+
+@app.get("/jobs/{job_id}/export/report")
+async def export_job_report(job_id: str) -> dict:
+    # Backward-compatible export route used by older frontend versions.
+    return await get_job_results(job_id)
 
 
 async def _run_search(job_id: str, req: SearchRequest) -> None:
