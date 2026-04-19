@@ -1,21 +1,34 @@
 [project]
-name = "web-crawler"
+name = "telegram-crawler"
 version = "0.1.0"
-description = "Add your description here"
+description = "Telegram crawler — поиск упоминаний СПбГУ и МГУ в городских каналах"
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.13"
+dependencies = [
+    "telethon>=1.36",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-dotenv>=1.0",
+    "pydantic>=2.7",
+]
 
 [project.scripts]
-web-crawler = "web_crawler:main"
+tg-crawler = "telegram_crawler:main"
 
 [build-system]
-requires = ["uv_build>=0.11.6,<0.12.0"]
+requires = ["uv_build>=0.11.6"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "mypy>=1.20.0",
+    "mypy>=1.20.1",
     "pytest>=9.0.3",
     "ruff>=0.15.10",
 ]
+
+[tool.mypy]
+python_version = "3.13"
+
+[[tool.mypy.overrides]]
+module = ["telethon.*"]
+ignore_missing_imports = true

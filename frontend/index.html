@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telegram University Mentions Crawler</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f0f2f5; color: #222; }
+    header { background: #2b6cb0; color: #fff; padding: 18px 32px; }
+    header h1 { font-size: 1.3rem; }
+    main { max-width: 960px; margin: 32px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+    label { display: block; margin-bottom: 6px; font-weight: 600; font-size: .9rem; }
+    select, input[type=number], input[type=text] {
+      width: 100%; padding: 8px 12px; border: 1px solid #ccc;
+      border-radius: 6px; font-size: 1rem; margin-bottom: 16px;
+    }
+    .btn-row { display: flex; gap: 12px; align-items: center; }
+    button { background: #2b6cb0; color: #fff; border: none; padding: 10px 28px;
+      border-radius: 6px; font-size: 1rem; cursor: pointer; }
+    button:disabled { background: #90b4d8; cursor: not-allowed; }
+    .btn-danger { background: #c53030; }
+    .btn-danger:hover:not(:disabled) { background: #9b2c2c; }
+    .btn-secondary { background: #4a5568; }
+    .btn-secondary:hover:not(:disabled) { background: #2d3748; }
+    .btn-sm { padding: 6px 16px; font-size: .85rem; }
+    .progress { margin-top: 16px; font-size: .9rem; color: #555; }
+    .bar-wrap { background: #e2e8f0; border-radius: 4px; height: 8px; margin-top: 8px; }
+    .bar { background: #2b6cb0; height: 8px; border-radius: 4px; width: 0; transition: width .4s; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th { background: #ebf4ff; text-align: left; padding: 10px 8px; border-bottom: 2px solid #bee3f8; user-select: none; }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { background: #d6eaf8; }
+    th .sort-arrow { margin-left: 4px; color: #90b4d8; font-size: .75rem; }
+    th.sort-asc .sort-arrow::after { content: '▲'; color: #2b6cb0; }
+    th.sort-desc .sort-arrow::after { content: '▼'; color: #2b6cb0; }
+    th:not(.sort-asc):not(.sort-desc) .sort-arrow::after { content: '⇅'; }
+    td { padding: 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    tr:hover td { background: #f7fafc; }
+    .text-cell { max-width: 420px; word-break: break-word; }
+    a { color: #2b6cb0; }
+    .tag { display: inline-block; background: #ebf4ff; color: #2b6cb0;
+      padding: 2px 8px; border-radius: 12px; font-size: .78rem; margin-bottom: 4px; }
+    #status-block { display: none; }
+    #results-block { display: none; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 16px; }
+    .stat-box { background: #ebf4ff; border-radius: 6px; padding: 14px; text-align: center; }
+    .stat-val { display: block; font-size: 2rem; font-weight: 700; color: #2b6cb0; line-height: 1.1; }
+    .stat-lbl { display: block; font-size: .75rem; color: #555; margin-top: 4px; }
+    .kw-stats { font-size: .85rem; color: #444; margin-bottom: 14px; }
+    .kw-stats .kw-item { display: inline-block; background: #e9f3ff; border-radius: 12px;
+      padding: 3px 10px; margin: 2px 4px 2px 0; }
+    .table-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .table-toolbar input[type=text] { flex: 1; margin-bottom: 0; }
+    .pagination { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .9rem; }
+    .pagination button { padding: 5px 14px; font-size: .85rem; }
+    .pagination .page-info { color: #555; flex: 1; text-align: center; }
+  </style>
+</head>
+<body>
+<header><h1>Telegram — поиск упоминаний СПбГУ и МГУ</h1></header>
+<main>
+  <div class="card">
+    <label for="uni">Университет</label>
+    <select id="uni">
+      <option value="spbgu">СПбГУ</option>
+      <option value="mgu">МГУ</option>
+      <option value="all">Оба</option>
+    </select>
+
+    <label for="city">Город (оставьте пустым — определится автоматически)</label>
+    <input type="text" id="city" placeholder="Санкт-Петербург / Москва">
+
+    <label for="depth">Максимум постов на канал</label>
+    <input type="number" id="depth" value="200" min="1" max="10000">
+
+    <label for="channel-count">Количество каналов для поиска</label>
+    <input type="number" id="channel-count" value="20" min="1" max="500">
+
+    <label for="min-members">Минимальный размер канала</label>
+    <select id="min-members">
+      <option value="100">от 100 подписчиков</option>
+      <option value="500">от 500 подписчиков</option>
+      <option value="1000">от 1 000 подписчиков</option>
+      <option value="5000">от 5 000 подписчиков</option>
+      <option value="10000" selected>от 10 000 подписчиков</option>
+      <option value="50000">от 50 000 подписчиков</option>
+      <option value="100000">от 100 000 подписчиков</option>
+    </select>
+
+    <label>Период публикаций</label>
+    <div style="display:flex;gap:12px;margin-bottom:16px;">
+      <div style="flex:1">
+        <label for="date-from" style="font-weight:400;font-size:.85rem;margin-bottom:4px">от</label>
+        <input type="date" id="date-from" style="margin-bottom:0">
+      </div>
+      <div style="flex:1">
+        <label for="date-to" style="font-weight:400;font-size:.85rem;margin-bottom:4px">до</label>
+        <input type="date" id="date-to" style="margin-bottom:0">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-search">Найти</button>
+      <button id="btn-stop" class="btn-danger" style="display:none">Стоп</button>
+    </div>
+  </div>
+
+  <div class="card" id="status-block">
+    <div class="progress" id="progress-text">Запуск...</div>
+    <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+  </div>
+
+  <div class="card" id="results-block">
+    <div class="stats-grid">
+      <div class="stat-box"><span class="stat-val" id="s-channels">—</span><span class="stat-lbl">каналов просмотрено</span></div>
+      <div class="stat-box"><span class="stat-val" id="s-posts">—</span><span class="stat-lbl">постов найдено</span></div>
+      <div class="stat-box"><span class="stat-val" id="s-active">—</span><span class="stat-lbl">каналов с результатами</span></div>
+      <div class="stat-box"><span class="stat-val" id="s-time">—</span><span class="stat-lbl">время выполнения</span></div>
+    </div>
+    <div class="kw-stats" id="s-keywords"></div>
+    <div class="table-toolbar">
+      <input type="text" id="filter-input" placeholder="Фильтр по тексту или каналу...">
+      <button class="btn-secondary btn-sm" onclick="downloadCSV()">Скачать CSV</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" data-col="date" onclick="sortBy('date')">Дата<span class="sort-arrow"></span></th>
+          <th class="sortable" data-col="channel" onclick="sortBy('channel')">Канал<span class="sort-arrow"></span></th>
+          <th>Текст</th>
+          <th class="sortable" data-col="views" onclick="sortBy('views')">Просмотры<span class="sort-arrow"></span></th>
+          <th>Ссылка</th>
+        </tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+    <div class="pagination">
+      <button id="btn-prev" onclick="changePage(-1)">← Назад</button>
+      <span class="page-info" id="page-info"></span>
+      <button id="btn-next" onclick="changePage(1)">Вперёд →</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  const API = '/api';
+  let pollTimer = null;
+  let searchStartTime = null;
+  let etaWindow = [];
+  let currentJobId = null;
+
+  let allRows = [];
+  let sortCol = 'date';
+  let sortAsc = false;
+  let currentPage = 1;
+  const PAGE_SIZE = 50;
+
+  function calcETA(percent) {
+    const now = Date.now();
+    etaWindow.push({ time: now, percent });
+    if (etaWindow.length > 6) etaWindow.shift();
+    if (etaWindow.length < 2 || percent <= 0 || percent >= 100) return null;
+    const oldest = etaWindow[0];
+    const rate = (percent - oldest.percent) / (now - oldest.time);
+    if (rate <= 0) return null;
+    const remainingMs = (100 - percent) / rate;
+    const s = Math.round(remainingMs / 1000);
+    return s >= 60 ? `~${Math.floor(s / 60)} м ${s % 60} с` : `~${s} с`;
+  }
+
+  document.getElementById('btn-search').addEventListener('click', startSearch);
+  document.getElementById('btn-stop').addEventListener('click', stopSearch);
+  document.getElementById('filter-input').addEventListener('input', () => {
+    currentPage = 1;
+    renderTable();
+  });
+
+  async function startSearch() {
+    const btn = document.getElementById('btn-search');
+    btn.disabled = true;
+    clearInterval(pollTimer);
+    document.getElementById('results-block').style.display = 'none';
+    allRows = [];
+
+    const body = {
+      university: document.getElementById('uni').value,
+      city: document.getElementById('city').value.trim() || 'auto',
+      count: parseInt(document.getElementById('depth').value),
+      channel_count: parseInt(document.getElementById('channel-count').value),
+      min_members: parseInt(document.getElementById('min-members').value),
+      date_from: document.getElementById('date-from').value || null,
+      date_to: document.getElementById('date-to').value || null,
+    };
+
+    try {
+      const r = await fetch(`${API}/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await r.json();
+      if (!r.ok) { alert(data.detail || 'Ошибка запуска'); btn.disabled = false; return; }
+      currentJobId = data.job_id;
+    } catch (e) {
+      alert('Сервер недоступен'); btn.disabled = false; return;
+    }
+
+    searchStartTime = Date.now();
+    etaWindow = [];
+    document.getElementById('status-block').style.display = 'block';
+    document.getElementById('btn-stop').style.display = '';
+    setBar(10);
+    pollTimer = setInterval(() => pollJob(currentJobId, btn), 2000);
+  }
+
+  async function stopSearch() {
+    if (!currentJobId) return;
+    clearInterval(pollTimer);
+    document.getElementById('btn-stop').style.display = 'none';
+    document.getElementById('btn-search').disabled = false;
+    document.getElementById('progress-text').textContent = 'Отмена...';
+    try {
+      await fetch(`${API}/jobs/${currentJobId}`, { method: 'DELETE' });
+    } catch (e) { /* ignore */ }
+    document.getElementById('progress-text').textContent = 'Отменено';
+    setBar(0);
+    currentJobId = null;
+  }
+
+  async function pollJob(job_id, btn) {
+    try {
+      const r = await fetch(`${API}/jobs/${job_id}`);
+      const data = await r.json();
+      const pct = data.percent ?? (data.status === 'running' ? 50 : data.status === 'done' ? 100 : 10);
+      setBar(pct);
+      const eta = calcETA(pct);
+      const etaStr = eta ? `  —  ETA ${eta}` : '';
+      document.getElementById('progress-text').textContent = (data.progress || data.status) + etaStr;
+
+      if (data.status === 'done') {
+        clearInterval(pollTimer);
+        setBar(100);
+        document.getElementById('progress-text').textContent = 'Готово';
+        document.getElementById('btn-stop').style.display = 'none';
+        btn.disabled = false;
+        await showResults(job_id);
+      }
+      if (data.status === 'error') {
+        clearInterval(pollTimer);
+        setBar(0);
+        document.getElementById('btn-stop').style.display = 'none';
+        btn.disabled = false;
+        document.getElementById('progress-text').textContent = 'Ошибка: ' + (data.error || '');
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  async function showResults(job_id) {
+    const r = await fetch(`${API}/jobs/${job_id}/results`);
+    const data = await r.json();
+
+    let totalChannels = 0;
+    const activeChannels = new Set();
+    const kwCounts = {};
+
+    allRows = [];
+    for (const result of data.results) {
+      totalChannels += (result.channels_searched || []).length;
+      for (const p of result.posts) {
+        allRows.push(p);
+        if (p.channel_username) activeChannels.add(p.channel_username);
+        kwCounts[p.matched_query] = (kwCounts[p.matched_query] || 0) + 1;
+      }
+    }
+
+    document.getElementById('s-channels').textContent = totalChannels;
+    document.getElementById('s-posts').textContent = allRows.length;
+    document.getElementById('s-active').textContent = activeChannels.size;
+
+    const elapsed = searchStartTime ? (Date.now() - searchStartTime) / 1000 : 0;
+    document.getElementById('s-time').textContent =
+      elapsed >= 60 ? Math.floor(elapsed / 60) + ' м ' + Math.round(elapsed % 60) + ' с'
+                    : elapsed.toFixed(1) + ' с';
+
+    const kwEl = document.getElementById('s-keywords');
+    if (Object.keys(kwCounts).length) {
+      kwEl.innerHTML = 'По запросам: ' +
+        Object.entries(kwCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => `<span class="kw-item"><b>${escHtml(k)}</b>: ${v}</span>`)
+          .join('');
+    }
+
+    sortCol = 'date';
+    sortAsc = false;
+    currentPage = 1;
+    document.getElementById('filter-input').value = '';
+    renderTable();
+    document.getElementById('results-block').style.display = 'block';
+  }
+
+  function getFilteredSorted() {
+    const filterText = document.getElementById('filter-input').value.toLowerCase();
+    let rows = filterText
+      ? allRows.filter(p =>
+          p.text.toLowerCase().includes(filterText) ||
+          (p.channel_username || '').toLowerCase().includes(filterText)
+        )
+      : allRows.slice();
+
+    if (sortCol) {
+      rows.sort((a, b) => {
+        let va, vb;
+        if (sortCol === 'date') { va = a.date; vb = b.date; }
+        else if (sortCol === 'views') { va = a.views; vb = b.views; }
+        else if (sortCol === 'channel') { va = (a.channel_username || '').toLowerCase(); vb = (b.channel_username || '').toLowerCase(); }
+        if (va < vb) return sortAsc ? -1 : 1;
+        if (va > vb) return sortAsc ? 1 : -1;
+        return 0;
+      });
+    }
+    return rows;
+  }
+
+  function renderTable() {
+    const rows = getFilteredSorted();
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const pageRows = rows.slice(start, start + PAGE_SIZE);
+
+    const tbody = document.getElementById('results-body');
+    tbody.innerHTML = '';
+    for (const p of pageRows) {
+      const tr = document.createElement('tr');
+      const date = new Date(p.date * 1000).toLocaleDateString('ru-RU');
+      const text = p.text.length > 300 ? p.text.slice(0, 300) + '…' : p.text;
+      tr.innerHTML = `
+        <td>${date}</td>
+        <td><a href="https://t.me/${p.channel_username}" target="_blank">@${p.channel_username || p.channel_id}</a></td>
+        <td class="text-cell"><span class="tag">${escHtml(p.matched_query)}</span><br>${escHtml(text)}</td>
+        <td>${p.views.toLocaleString()}</td>
+        <td><a href="${p.url}" target="_blank">открыть</a></td>`;
+      tbody.appendChild(tr);
+    }
+
+    document.getElementById('page-info').textContent =
+      `Стр. ${currentPage} / ${totalPages} (${rows.length} постов)`;
+    document.getElementById('btn-prev').disabled = currentPage <= 1;
+    document.getElementById('btn-next').disabled = currentPage >= totalPages;
+
+    document.querySelectorAll('th[data-col]').forEach(th => {
+      th.classList.remove('sort-asc', 'sort-desc');
+      if (th.dataset.col === sortCol) {
+        th.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
+      }
+    });
+  }
+
+  function sortBy(col) {
+    if (sortCol === col) {
+      sortAsc = !sortAsc;
+    } else {
+      sortCol = col;
+      sortAsc = col === 'channel';
+    }
+    currentPage = 1;
+    renderTable();
+  }
+
+  function changePage(delta) {
+    currentPage += delta;
+    renderTable();
+  }
+
+  function downloadCSV() {
+    const rows = getFilteredSorted();
+    const headers = ['Дата', 'Канал', 'Текст', 'Просмотры', 'Запрос', 'Ссылка'];
+    const lines = [headers.join(',')];
+    for (const p of rows) {
+      const date = new Date(p.date * 1000).toLocaleDateString('ru-RU');
+      const text = '"' + p.text.replace(/"/g, '""').replace(/\n/g, ' ') + '"';
+      lines.push([
+        date,
+        '@' + (p.channel_username || p.channel_id),
+        text,
+        p.views,
+        '"' + p.matched_query + '"',
+        p.url,
+      ].join(','));
+    }
+    const csv = lines.join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'telegram_results.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function setBar(pct) {
+    document.getElementById('bar').style.width = pct + '%';
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
